@@ -273,9 +273,10 @@ class SenseVoiceSmall:
         # GPU mode: reshape to fixed shapes before inference
         if self._use_gpu_reshape:
             input_arrays = [feats, feats_len, language, textnorm]
+            # Use original model input names (GPU compile may rename them)
             new_shapes = {
                 name: tuple(arr.shape)
-                for name, arr in zip(self.ort_infer._input_names, input_arrays)
+                for name, arr in zip(self.ort_infer._model_input_names, input_arrays)
             }
             if self.ort_infer._compiled_shapes != new_shapes:
                 self.ort_infer.reshape_and_compile(new_shapes)

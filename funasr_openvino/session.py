@@ -60,6 +60,9 @@ class OpenVINOInferSession:
         self._compiled_shapes = None
         self._model = self._core.read_model(model_file)
 
+        # Save original input names (before GPU compile may rename them)
+        self._model_input_names = [p.get_any_name() for p in self._model.inputs]
+
         self.compiled_model = self._core.compile_model(self._model, self._device)
         self.infer_request = self.compiled_model.create_infer_request()
 
@@ -130,12 +133,16 @@ class OpenVINOInferSession:
 
         Args:
             input_shapes: dict mapping input_name -> shape tuple.
-                          e.g. {"feats": (1, 512, 560), "feats_len": (1,)}
+                          e.g. {"speech": (1, 83, 560), "speech_lengths": (1,)}
+                          Names should match the original ONNX model inputs.
         """
-        model = self._core.read_model(self._model_file)  # fresh copy for reshape
+        model = self._core.read_model(self._model_file)
 
-        for name, shape in input_shapes.items():
-            model.reshape(name, ov.PartialShape([int(d) for d in shape]))
+        shapes_dict = {
+            name: ov.PartialShape([int(d) for d in shape])
+            for name, shape in input_shapes.items()
+        }
+        model.reshape(shapes_dict)
 
         self.compiled_model = self._core.compile_model(model, self._device)
         self.infer_request = self.compiled_model.create_infer_request()
